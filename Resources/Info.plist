@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>local.foldbar.FoldBar</string>
+  <key>CFBundleDisplayName</key><string>折栏</string>
+  <key>CFBundleName</key><string>FoldBar</string>
+  <key>CFBundleExecutable</key><string>FoldBar</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.11</string>
+  <key>CFBundleVersion</key><string>15</string>
+  <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
+  <key>CFBundleIconFile</key><string>FoldBar</string>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>LSUIElement</key><true/>
+  <key>LSMultipleInstancesProhibited</key><true/>
+  <key>NSAccessibilityUsageDescription</key><string>折栏用于整理菜单栏、打开原图标的菜单，以及在启用角标时读取程序坞标记。</string>
+</dict>
+</plist>

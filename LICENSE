@@ -1,0 +1,70 @@
+FoldBar 个人非商业使用许可 1.0
+FoldBar Personal Noncommercial License 1.0
+
+Copyright (c) 2026 im-fan
+
+1. 适用范围
+
+本许可仅适用于权利人享有著作权的 FoldBar 原创代码、对上游代码的原创修改、
+文档和图形，以及包含这些内容的相应构建产物。第三方材料仍按其原有许可提供。
+
+2. 个人使用
+
+允许自然人为个人、非商业目的免费获取、安装、运行、学习、复制、编译和修改
+上述内容。请在副本中保留本许可及相应的著作权和第三方许可声明。
+
+3. 禁止商用
+
+未经权利人另行书面许可，不得将上述内容用于商业目的，包括销售、出租、收费
+分发、集成到商业产品或服务中，或为企业的商业运营而部署。修改上述内容不免除
+这些限制。本许可未授予的权利由权利人保留。法律或适用的平台条款已授予的
+权利不受本许可限制。
+
+4. 上游与第三方
+
+FoldBar 包含 Kyle Zhang 的 Frost 项目代码。该部分继续适用 MIT 许可，原有
+权利不受本许可限制。完整声明见源码中的 Resources/Frost-MIT.txt 或应用包的
+Contents/Resources/Frost-MIT.txt。
+
+5. 免责声明
+
+软件按现状提供。在适用法律允许的范围内，权利人不作任何明示或暗示的保证，
+亦不对因使用本软件或无法使用本软件而产生的损失承担责任。
+
+以下为英文译文。如有歧义，以中文为准。
+
+English translation
+
+1. Scope
+
+This license covers the copyright holder's original FoldBar code, original
+modifications to upstream code, documentation and graphics, including those
+parts as incorporated in builds. Third-party materials retain their own licenses.
+
+2. Personal use
+
+Individuals may obtain, install, run, study, copy, build and modify the covered
+materials free of charge for personal, noncommercial purposes. Keep this license
+and the applicable copyright and third-party notices in copies.
+
+3. No commercial use
+
+Commercial use requires separate written permission from the copyright holder.
+This includes sales, rentals, paid distribution, incorporation into commercial
+products or services, and deployment for commercial business operations.
+The restrictions continue to apply to modified versions of the covered materials.
+All rights not granted are reserved. Rights granted by applicable law or
+applicable platform terms are unaffected.
+
+4. Upstream and third-party materials
+
+FoldBar includes code from Frost by Kyle Zhang. That code remains available
+under the MIT License. Nothing here restricts rights granted by that license.
+See Resources/Frost-MIT.txt in the source tree or Contents/Resources/Frost-MIT.txt
+in the application bundle for the full notice.
+
+5. Disclaimer
+
+The software is provided as is. To the extent permitted by applicable law,
+the copyright holder disclaims express and implied warranties and liability
+for losses arising from use of, or inability to use, the software.

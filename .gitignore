@@ -1,0 +1,34 @@
+# SwiftPM and Xcode
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.dSYM/
+.DS_Store
+
+# Generated apps, archives and local test reports
+dist/
+*.app/
+*.zip
+*.dmg
+*.xcarchive/
+*.log
+Docs/Design.md
+Docs/Verification-*.md
+
+# Local configuration, credentials and signing material
+.env
+.env.*
+*.local
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.cer
+*.crt
+*.csr
+*.keychain*
+*.mobileprovision
+*.provisionprofile
