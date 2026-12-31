@@ -10,7 +10,7 @@
 
 ## FoldBar 适合哪种 Mac？
 
-| 项目 | v0.1.15 |
+| 项目 | v0.1.16 |
 | --- | --- |
 | 处理器 | Apple Silicon，M 系列芯片，原生 arm64。没有 Intel 安装包 |
 | 系统 | 已在 macOS 26.7 单屏环境验证。包含 macOS 27 适配代码，尚未实机验证。多显示器未验证 |
@@ -41,7 +41,7 @@ shasum -a 256 -c SHA256SUMS.txt
 | 隐藏一个菜单栏应用图标 | 按住 ⌘ 单击顶部的第三方应用图标，直到松开鼠标 |
 | 让图标重新常驻顶部 | 打开折栏抽屉，按住 ⌘ 单击该图标 |
 | 打开应用原有菜单 | 在抽屉中单击图标。右键和 Option 单击取决于原应用的支持 |
-| 调整顺序 | 右键点击菜单栏的折栏入口，选择「整理图标与设置…」，拖动图标排序或点按换组。⌘Z 撤销上一步，⌘R 刷新 |
+| 调整顺序 | 右键点击菜单栏的折栏入口，选择「设置」，拖动图标排序或点按换组。⌘Z 撤销上一步，⌘R 刷新 |
 | 临时找回全部图标 | 按住 Option 单击菜单栏的折栏入口 |
 | 切换抽屉布局、角标、语言和自启动 | 在设置窗口下方选择。设置窗口会在当前桌面打开 |
 
@@ -75,10 +75,10 @@ shasum -a 256 -c SHA256SUMS.txt
 
 ## 从源码构建
 
-已验证的环境为 Apple Silicon、Swift 6.4、macOS 27 SDK 和 Command Line Tools。以下命令构建 [v0.1.15](https://github.com/im-fan/FoldBar/releases/tag/v0.1.15)。
+已验证的环境为 Apple Silicon、Swift 6.4、macOS 27 SDK 和 Command Line Tools。以下命令构建 [v0.1.16](https://github.com/im-fan/FoldBar/releases/tag/v0.1.16)。
 
 ```sh
-git clone --branch v0.1.15 https://github.com/im-fan/FoldBar.git
+git clone --branch v0.1.16 https://github.com/im-fan/FoldBar.git
 cd FoldBar
 ./Tools/test.sh
 ./Tools/setup-local-signing.sh

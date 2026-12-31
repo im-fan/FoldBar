@@ -1274,7 +1274,7 @@ final class SectionController {
             menu.addItem(.separator())
         }
         let settings = NSMenuItem(
-            title: language.text("整理图标与设置…", "Organize Icons & Settings…"),
+            title: language.settings,
             action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         // Every item gets its own symbol so the titles line up (the system adds one automatically only to some
