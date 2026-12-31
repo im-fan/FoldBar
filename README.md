@@ -10,7 +10,7 @@
 
 ## FoldBar 适合哪种 Mac？
 
-| 项目 | v0.1.14 |
+| 项目 | v0.1.15 |
 | --- | --- |
 | 处理器 | Apple Silicon，M 系列芯片，原生 arm64。没有 Intel 安装包 |
 | 系统 | 已在 macOS 26.7 单屏环境验证。包含 macOS 27 适配代码，尚未实机验证。多显示器未验证 |
@@ -18,7 +18,8 @@
 | 提醒 | 读取程序坞可用的应用角标，支持数量、圆点和关闭 |
 | 权限 | 整理图标需要辅助功能权限，无需屏幕录制权限 |
 | 语言与启动 | 默认简体中文，可切换 English，可选登录时自动启动 |
-| 实现 | Swift、AppKit、SwiftUI，无外部 SwiftPM 依赖，应用在本地运行，无需账号或联网 |
+| 更新 | 启动时检查 GitHub Release，设置中支持手动检查和下载入口 |
+| 实现 | Swift、AppKit、SwiftUI，无外部 SwiftPM 依赖，核心功能在本地运行，无需账号；版本检查访问 GitHub |
 
 ## 如何安装和启用？
 
@@ -60,6 +61,10 @@ shasum -a 256 -c SHA256SUMS.txt
 
 系统图标、折栏入口和无法唯一识别的图标不会被移动。在全屏或隐藏菜单栏的场景，屏幕外收纳失败时，折栏会尝试让分隔线短暂可见，确认图标实际隐藏后才保存分组。若仍没有可用的落点，请回到普通桌面显示菜单栏，再点「刷新」。第三方应用可以有不同的菜单行为。
 
+### 如何检查新版本？
+
+启动后折栏会异步查询 GitHub 的正式 Release。设置底部显示当前版本，并可点击「检查新版本」。发现带有 arm64 安装包的新版时，设置与菜单栏折栏入口的右键菜单提供下载入口。下载与覆盖安装由用户完成。检查更新不影响离线的菜单栏管理功能。
+
 ### 更新 FoldBar 会要求重新授权吗？
 
 同一台 Mac 上使用相同签名身份覆盖升级，通常会保留已有授权。更换签名、从旧的临时签名版本迁移或自行编译时，可能需要再次授权。若开关已开但仍提示未授权，请确认运行的是「应用程序」里的副本，仅移除辅助功能列表中的旧 FoldBar，再添加当前副本。
@@ -70,10 +75,10 @@ shasum -a 256 -c SHA256SUMS.txt
 
 ## 从源码构建
 
-已验证的环境为 Apple Silicon、Swift 6.4、macOS 27 SDK 和 Command Line Tools。以下命令构建 [v0.1.14](https://github.com/im-fan/FoldBar/releases/tag/v0.1.14)。
+已验证的环境为 Apple Silicon、Swift 6.4、macOS 27 SDK 和 Command Line Tools。以下命令构建 [v0.1.15](https://github.com/im-fan/FoldBar/releases/tag/v0.1.15)。
 
 ```sh
-git clone --branch v0.1.14 https://github.com/im-fan/FoldBar.git
+git clone --branch v0.1.15 https://github.com/im-fan/FoldBar.git
 cd FoldBar
 ./Tools/test.sh
 ./Tools/setup-local-signing.sh

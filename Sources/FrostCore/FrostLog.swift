@@ -16,6 +16,8 @@ public enum FrostLog {
 
     /// Launch, quit.
     public static let app = Logger(subsystem: subsystem, category: "app")
+    /// GitHub Release 检查。
+    public static let updates = Logger(subsystem: subsystem, category: "updates")
     /// Section state, Frost icon clicks, active menu bar moving to another display.
     public static let sections = Logger(subsystem: subsystem, category: "sections")
     /// Menu bar scanning, multi-display resolution.

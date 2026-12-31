@@ -1281,6 +1281,13 @@ final class SectionController {
         // standard items, and only for some languages).
         settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         menu.addItem(settings)
+        if let version = model?.updates.availableVersion {
+            let update = NSMenuItem(title: language.text("发现新版本 v\(version)…", "New Version v\(version)…"),
+                                    action: #selector(openUpdateRelease), keyEquivalent: "")
+            update.target = self
+            update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
+            menu.addItem(update)
+        }
         if isManagingMenuBar && preferences.enabled && permissions.canManageItems {
             let title = state == .collapsed ? language.text("显示全部", "Show All") : language.text("恢复收纳", "Hide Again")
             let reveal = NSMenuItem(title: title,
@@ -1329,6 +1336,8 @@ final class SectionController {
     private static let highlightRestoreDelay: Duration = .milliseconds(300)
 
     @objc private func openSettings() { model?.openSettings() }
+
+    @objc private func openUpdateRelease() { model?.updates.openRelease() }
 
     @objc private func grantAccessibility() { permissions.requestAccessibility() }
 

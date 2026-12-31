@@ -26,6 +26,41 @@ struct FoldBarTests {
         #expect(defaults.string(forKey: "badge") == "圆点")
     }
 
+    @Test func releaseVersionsCompareNumerically() throws {
+        let data = try releaseData(tag: "v0.1.15")
+        #expect(UpdateChecker.evaluate(data: data, currentVersion: "0.1.9") == .available("0.1.15"))
+        #expect(UpdateChecker.evaluate(data: data, currentVersion: "0.1.14") == .available("0.1.15"))
+        #expect(UpdateChecker.evaluate(data: data, currentVersion: "0.1.15") == .upToDate)
+        #expect(UpdateChecker.evaluate(data: data, currentVersion: "0.1.16") == .upToDate)
+        #expect(UpdateChecker.evaluate(data: data, currentVersion: "1.0.0") == .upToDate)
+    }
+
+    @Test func onlyPublishedInstallableReleasesOfferUpdates() throws {
+        for data in [
+            try releaseData(tag: "v0.1.15", draft: true),
+            try releaseData(tag: "v0.1.15", prerelease: true),
+            try releaseData(tag: "v0.1.15-beta"),
+            try releaseData(tag: "v0.1.+15"),
+            try releaseData(tag: "v0.1.15", asset: "Source.zip"),
+            try releaseData(tag: "v0.1.15", assetState: "open"),
+            try releaseData(tag: "v0.1.15", size: 0),
+            Data("invalid JSON".utf8)
+        ] {
+            #expect(UpdateChecker.evaluate(data: data, currentVersion: "0.1.14") == .failed)
+        }
+        let valid = try releaseData(tag: "v0.1.15")
+        #expect(UpdateChecker.evaluate(data: valid, currentVersion: "unknown") == .failed)
+    }
+
+    private func releaseData(tag: String, draft: Bool = false, prerelease: Bool = false,
+                             asset: String = "FoldBar-macOS-arm64.zip", assetState: String = "uploaded",
+                             size: Int = 1024) throws -> Data {
+        try JSONSerialization.data(withJSONObject: [
+            "tag_name": tag, "draft": draft, "prerelease": prerelease,
+            "assets": [["name": asset, "state": assetState, "size": size]]
+        ])
+    }
+
     @Test func localizedDrawerActions() {
         let zh = AppLanguage.chinese, en = AppLanguage.english
         #expect(zh.label("Mail", badge: .count(7), action: zh.toMenuBar) == "Mail，角标 7，移回菜单栏")

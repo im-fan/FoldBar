@@ -12,6 +12,7 @@ final class AppModel {
     /// Whether Frost manages the menu bar at all in this process.
     var isMenuBarSupported: Bool { backend.managesMenuBar }
     let preferences: Preferences
+    let updates = UpdateChecker()
     let permissions: PermissionsService
     let scanner: MenuBarItemScanner
     let mover: ItemMover

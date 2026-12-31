@@ -10,7 +10,7 @@
 
 ## Will FoldBar work on my Mac?
 
-| Feature | v0.1.14 |
+| Feature | v0.1.15 |
 | --- | --- |
 | Processor | Apple Silicon M-series Macs, native arm64. No Intel build |
 | macOS | Tested on macOS 26.7 with one display. The macOS 27 backend and multi-display setups are unverified |
@@ -18,7 +18,8 @@
 | Badges | Counts, dots or off, based on available Dock badges |
 | Permissions | Accessibility for managing icons. No Screen Recording permission needed |
 | Language and startup | Simplified Chinese by default. English and Launch at Login are available in settings |
-| Implementation | Swift, AppKit and SwiftUI. No external SwiftPM dependencies, account or network connection required |
+| Updates | GitHub Release check at launch and a manual check and download link in settings |
+| Implementation | Swift, AppKit and SwiftUI. No external SwiftPM dependencies or account. Core menu bar functions work offline. Update checks use GitHub |
 
 ## Installation
 
@@ -60,6 +61,10 @@ FoldBar uses the value an app exposes through the Dock. Numeric labels are cappe
 
 FoldBar keeps system items, its own entry and ambiguous items protected. When an off-screen hide fails, FoldBar tries a temporarily visible divider and confirms that the original icon is hidden before saving. If the menu bar is hidden in full screen, return to a normal desktop, make the menu bar visible and click **Refresh**. Some third-party menus handle clicks differently.
 
+### How do I check for a new version?
+
+FoldBar checks the latest published GitHub Release in the background at launch. The bottom of the settings window displays the installed version and a **Check for Updates** button. When a newer arm64 installer is available, settings and the FoldBar entry’s context menu provide a link to its Release page. Download and replace the app manually. Offline menu bar management continues to work.
+
 ### Do I need to grant Accessibility access again after updating?
 
 Updates from the same signing identity on the same Mac normally retain access. Changing signers, switching from an old ad-hoc build or building your own copy may require a new grant. If access is enabled but FoldBar still asks for it, verify the copy running from Applications and replace only the outdated FoldBar entry in Accessibility settings.
@@ -70,10 +75,10 @@ Turn off Launch at Login if enabled. Choose **Quit FoldBar** from settings or th
 
 ## Build from source
 
-The tested toolchain uses an Apple Silicon Mac, Swift 6.4, the macOS 27 SDK and Command Line Tools. To build [v0.1.14](https://github.com/im-fan/FoldBar/releases/tag/v0.1.14), run these commands.
+The tested toolchain uses an Apple Silicon Mac, Swift 6.4, the macOS 27 SDK and Command Line Tools. To build [v0.1.15](https://github.com/im-fan/FoldBar/releases/tag/v0.1.15), run these commands.
 
 ```sh
-git clone --branch v0.1.14 https://github.com/im-fan/FoldBar.git
+git clone --branch v0.1.15 https://github.com/im-fan/FoldBar.git
 cd FoldBar
 ./Tools/test.sh
 ./Tools/setup-local-signing.sh

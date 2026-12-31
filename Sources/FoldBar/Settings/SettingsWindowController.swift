@@ -13,7 +13,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     init(model: AppModel) {
         self.model = model
         editor = model.editor
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 704, height: 492),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 704, height: 520),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         super.init()
@@ -23,7 +23,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .canJoinAllApplications]
         window.isReleasedWhenClosed = false
         window.delegate = self
-        window.contentMinSize = NSSize(width: 620, height: 468)
+        window.contentMinSize = NSSize(width: 620, height: 492)
         window.center()
     }
 
@@ -62,11 +62,14 @@ private struct SettingsView: View {
         VStack(spacing: 16) {
             header
             content
-            options
+            VStack(spacing: 8) {
+                options
+                updateRow
+            }
             footer
         }
         .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 16)
-        .frame(minWidth: 620, minHeight: 468)
+        .frame(minWidth: 620, minHeight: 492)
         .background(Color.primary.opacity(0.025).ignoresSafeArea())
     }
 
@@ -244,6 +247,37 @@ private struct SettingsView: View {
         }
         .pickerStyle(.segmented)
         .background(panel)
+    }
+
+    /// 检查入口始终可用，包含未授权和图标识别中的状态。网络结果使用当前界面语言。
+    private var updateRow: some View {
+        let updates = model.updates
+        return HStack(spacing: 10) {
+            Text(language.text("当前版本 v\(updates.currentVersion)", "Version v\(updates.currentVersion)"))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            switch updates.state {
+            case .idle: EmptyView()
+            case .checking:
+                ProgressView().controlSize(.small)
+                Text(language.text("正在检查…", "Checking…")).foregroundStyle(.secondary)
+            case .upToDate:
+                Label(language.text("已是最新版本", "Up to date"), systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            case .available(let version):
+                Text(language.text("发现新版本 v\(version)", "New version v\(version)"))
+                    .foregroundStyle(Color.accentColor)
+                Button(language.text("下载更新", "Download Update"), action: updates.openRelease)
+            case .failed:
+                Text(language.text("检查失败，请重试", "Check failed. Try again."))
+                    .foregroundStyle(.secondary)
+            }
+            Button(language.text("检查新版本", "Check for Updates")) {
+                Task { await updates.check() }
+            }.disabled(updates.state == .checking)
+        }
+        .font(.callout)
+        .frame(minHeight: 24)
     }
 
     private func setting<Control: View>(_ label: String, icon: String, @ViewBuilder control: () -> Control) -> some View {

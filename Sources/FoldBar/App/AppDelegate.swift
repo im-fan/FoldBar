@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         model.start()
+        // 每次启动检查一次，菜单栏初始化和辅助功能授权均独立于网络请求。
+        Task { await model.updates.check() }
         observeLanguage()
         if !model.preferences.enabled || !model.permissions.canManageItems || !model.isMenuBarSupported {
             showEditor()
