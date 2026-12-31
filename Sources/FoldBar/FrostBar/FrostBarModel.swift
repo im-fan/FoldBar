@@ -10,26 +10,24 @@ final class FrostBarModel {
     var maxHeight: CGFloat = 400
     var hovered: CGWindowID?
     var notice: String?
-    private(set) var isArranging = false
-
-    /// 仅在用户主动切换时启停编辑。普通浏览、收起面板不重复创建编辑会话。
-    func setArranging(_ active: Bool) {
-        guard active != isArranging else { return }
-        hovered = nil
-        notice = nil
-        isArranging = active
-        app.editor.setEditorVisible(active)
-    }
-
     var isPresented = false
     private(set) var isActive = false
-    var items: [MenuBarItem] { isActive && app.permissions.canManageItems ? app.drawerItems : [] }
+    /// 快捷换组期间保留上一帧图标，原件落位后再读取实际分组。
+    var items: [MenuBarItem] {
+        guard isActive, app.permissions.canManageItems else { return [] }
+        return app.editor.quickMove?.drawerItems ?? app.drawerItems
+    }
 
     init(app: AppModel) { self.app = app }
     func setActive(_ active: Bool) { isActive = active }
 }
 
 enum FrostBarMetrics {
+    static let tileWidth: CGFloat = 40
+    static let tileHeight: CGFloat = 36
+    static let tileSpacing: CGFloat = 4
+    static let horizontalPadding: CGFloat = 12
+    static let verticalPadding: CGFloat = 6
     static let inset: CGFloat = 40
     static let topInset = PanelPlacement.defaultGap
 }
@@ -37,7 +35,6 @@ enum FrostBarMetrics {
 @MainActor
 struct FrostBarActions {
     let activate: (MenuBarItem, ForwardedClick) -> Void
-    let openSettings: () -> Void
 }
 
 /// Root view of the panel; derives its state from the model.

@@ -509,7 +509,7 @@ final class NewItemPlacer {
                             in: SectionAssigner.layout(of: scanner.items, controls: controls), controls: controls)
                         var landed = placement
                         if placement.kind == .new {
-                            landed.section = try await mover.moveIntoDrawer(item)
+                            landed.section = try await sections.moveIntoDrawer(item, using: mover)
                         } else {
                             try await mover.move(item.windowID, to: destination)
                         }

@@ -183,6 +183,40 @@ struct FoldBarTests {
         #expect(FrostControlLocator.locate(in: result.windows, frames: reversed) == nil)
     }
 
+    @Test func reachableDrawerDividerRequiresActualHiddenPlacementAfterCollapse() {
+        let controls = FrostControlWindows(icon: 1, hiddenSeparator: 2, alwaysHiddenSeparator: 3)
+        var frames: [CGWindowID: CGRect] = [
+            1: CGRect(x: 2991, y: -95, width: 24, height: 24),
+            2: CGRect(x: 2840, y: -95, width: 16, height: 24),
+            3: CGRect(x: 800, y: -95, width: 1922, height: 24),
+            4: CGRect(x: 2756, y: -95, width: 84, height: 24),
+            5: CGRect(x: 2756, y: 0, width: 84, height: 24),
+            6: CGRect(x: 2856, y: -95, width: 84, height: 24)
+        ]
+        #expect(ItemMover.isBeforeHiddenSeparator(4, controls: controls, frames: frames))
+        #expect(!ItemMover.isBeforeHiddenSeparator(5, controls: controls, frames: frames))
+        #expect(!ItemMover.isBeforeHiddenSeparator(6, controls: controls, frames: frames))
+        #expect(!ItemMover.isInDrawer(4, controls: controls, frames: frames))
+        frames[2] = CGRect(x: 918, y: -95, width: 1922, height: 24)
+        frames[4] = CGRect(x: 834, y: -95, width: 84, height: 24)
+        frames[5] = CGRect(x: 834, y: 0, width: 84, height: 24)
+        #expect(ItemMover.isInDrawer(4, controls: controls, frames: frames))
+        #expect(!ItemMover.isInDrawer(5, controls: controls, frames: frames))
+        #expect(!ItemMover.isInDrawer(1, controls: controls, frames: frames))
+    }
+
+    @Test func reidentifiesOnlyTheUniqueOriginalAfterWindowRecreation() {
+        let original = sample(20, bundle: "test.menu")
+        let recreated = sample(21, bundle: "test.menu")
+        let other = sample(22, bundle: "test.other")
+        let restarted = MenuBarItem(windowID: 23, frame: .zero, isOnScreen: true, windowTitle: "",
+                                     bundleID: "test.menu", pid: 4567, axDescription: nil, identityKey: "main")
+        #expect(ItemMover.sameMovableItem(original, among: [other, recreated]) == recreated)
+        #expect(ItemMover.sameMovableItem(original, among: [original, recreated]) == nil)
+        #expect(ItemMover.sameMovableItem(original, among: [other, restarted]) == nil)
+        #expect(ItemMover.sameMovableItem(original, among: [other]) == nil)
+    }
+
     @Test func pinChecksTheVisibleSideWithoutLooseningDragOrder() {
         let controls = FrostControlWindows(icon: 1, hiddenSeparator: 2, alwaysHiddenSeparator: 3)
         let positions: [UInt32: CGRect] = [

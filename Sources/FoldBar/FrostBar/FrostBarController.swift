@@ -135,7 +135,6 @@ final class FrostBarController {
     func close(animated: Bool = true, reason: StaticString) {
         guard isOpen else { return }
         FrostLog.frostBar.debug("抽屉收起 \(String(describing: reason), privacy: .public)")
-        model.setArranging(false)
         app.sections.drawerOpen = false
         model.hovered = nil
         isOpen = false
@@ -199,11 +198,7 @@ final class FrostBarController {
     private func makePanel() -> FrostBarPanel {
         let panel = FrostBarPanel()
         let actions = FrostBarActions(
-            activate: { [weak self] item, click in self?.activate(item.windowID, click: click) },
-            openSettings: { [weak self] in
-                self?.close(animated: false, reason: "settings opened")
-                self?.app.openSettings()
-            })
+            activate: { [weak self] item, click in self?.activate(item.windowID, click: click) })
         let hostingView = FrostBarHostingView(rootView: FrostBarView(model: model, actions: actions))
         // Provide only the ideal size; the controller sizes the hosting view and the window (below the Frost icon).
         hostingView.sizingOptions = [.intrinsicContentSize]
@@ -217,7 +212,7 @@ final class FrostBarController {
         panel.contentView = hostingView
         panel.onCancel = { [weak self] in self?.close(reason: "Esc") }
         panel.onSecondaryClick = { [weak self] in
-            guard let self, self.isOpen, !self.model.isArranging else { return false }
+            guard let self, self.isOpen, !self.app.editor.isQuickMoving else { return false }
             guard let id = self.model.hovered, self.model.items.contains(where: { $0.windowID == id }) else {
                 let hovered = self.model.hovered.map(String.init) ?? "none"
                 FrostLog.frostBar.debug("right click in the Frost Bar but not on a tile (hovered: \(hovered, privacy: .public))")
@@ -230,7 +225,8 @@ final class FrostBarController {
             forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.isOpen else { return }
+                guard let self, self.isOpen, !self.app.editor.isQuickMoving,
+                      !self.app.sections.isTrackingCommandClick else { return }
                 let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
                 let key = NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "none"
                 FrostLog.frostBar.notice("""
@@ -272,6 +268,8 @@ final class FrostBarController {
     /// that screen too.
     private func reposition(allowShrink: Bool = true) {
         guard let panel, let hostingView else { return }
+        // 原件移动期间入口的屏幕位置也可能变化。等最终分组发布后再调整抽屉位置。
+        guard !panel.isVisible || !app.editor.isQuickMoving else { return }
         let iconWindow = app.sections.iconWindow
         guard let screen = iconWindow?.screen ?? NSScreen.screens.first else { return }
         let iconFrame = iconWindow?.frame
@@ -331,7 +329,7 @@ final class FrostBarController {
     }
 
     private var shrinkTask: Task<Void, Never>?
-    /// Longer than the content's own animations (`FrostBarMetrics.sectionAnimation`, the appearance animation).
+    /// 等图标换组和抽屉显示动画结束后再缩小窗口。
     private static let shrinkDelay: Duration = .milliseconds(400)
 
     /// Repositions when the content (icons, screenshots, state) changes, even if the size doesn't (e.g. only the ⌥
@@ -370,6 +368,8 @@ final class FrostBarController {
                    self.frostIconFrames.contains(where: { $0.contains(event.screenLocation) }) {
                     return
                 }
+                // ⌘ 单击可管理的顶部图标时保留抽屉，收纳完成后直接显示新图标。
+                if self?.app.sections.commandClickTarget(event) != nil { return }
                 self?.close(reason: "click outside (other app)")
             },
             // Clicks in Frost's own windows (settings, onboarding, status items).

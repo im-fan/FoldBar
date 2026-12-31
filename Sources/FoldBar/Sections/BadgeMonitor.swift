@@ -23,7 +23,13 @@ final class BadgeMonitor {
         }
         guard targets != next || self.expanded != expanded || self.mode != mode else { return }
         task?.cancel()
-        if targets != next || self.mode != mode { publish([:]) }
+        if self.mode != mode {
+            publish([:])
+        } else if targets != next {
+            // 只移除目标已变化的角标，避免一次换组让其他应用的角标也闪烁。
+            let retained = Set(next.compactMap { path, id in targets[path] == id ? id : nil })
+            publish(values.filter { retained.contains($0.key) })
+        }
         targets = next
         self.mode = mode
         self.expanded = expanded

@@ -10,7 +10,6 @@ enum AppLanguage: String, CaseIterable {
     var appName: String { text("折栏", "FoldBar") }
     var drawer: String { text("抽屉", "Drawer") }
     var menuBar: String { text("菜单栏", "Menu Bar") }
-    var moveIcons: String { text("移动图标", "Move Icons") }
     var toMenuBar: String { text("移回菜单栏", "Move to Menu Bar") }
     var toDrawer: String { text("放入抽屉", "Move to Drawer") }
     var done: String { text("完成", "Done") }

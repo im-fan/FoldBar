@@ -10,11 +10,11 @@
 
 ## Will FoldBar work on my Mac?
 
-| Feature | v0.1.11 |
+| Feature | v0.1.14 |
 | --- | --- |
 | Processor | Apple Silicon M-series Macs, native arm64. No Intel build |
 | macOS | Tested on macOS 26.7 with one display. The macOS 27 backend and multi-display setups are unverified |
-| Layout | Keep icons visible, hide them in a single row or let the drawer wrap. Drag to reorder |
+| Layout | Compact dark glass drawer with single-row and wrapping layouts. Drag to reorder |
 | Badges | Counts, dots or off, based on available Dock badges |
 | Permissions | Accessibility for managing icons. No Screen Recording permission needed |
 | Language and startup | Simplified Chinese by default. English and Launch at Login are available in settings |
@@ -40,7 +40,7 @@ shasum -a 256 -c SHA256SUMS.txt
 | Hide an app icon | Hold ⌘ through the end of a click on the icon in the menu bar |
 | Pin it back to the menu bar | Open the drawer and ⌘-click the icon |
 | Open the original app menu | Click the icon. Right-click and Option-click depend on the app |
-| Reorder icons | Open the gear in the drawer and drag icons. Use ⌘Z to undo and ⌘R to refresh |
+| Reorder icons | Right-click the FoldBar menu bar entry, choose Organize Icons & Settings, and drag icons. Use ⌘Z to undo and ⌘R to refresh |
 | Temporarily reveal all icons | Option-click the FoldBar entry in the menu bar |
 | Change layout, badges, language or login behavior | Use the controls at the bottom of settings. The window opens on the current desktop |
 
@@ -58,7 +58,7 @@ FoldBar uses the value an app exposes through the Dock. Numeric labels are cappe
 
 ### Why can’t I move a particular icon?
 
-FoldBar keeps system items, its own entry and ambiguous items protected. If the menu bar is hidden in full screen, return to a normal desktop, make the menu bar visible and click **Refresh**. Some third-party menus handle clicks differently.
+FoldBar keeps system items, its own entry and ambiguous items protected. When an off-screen hide fails, FoldBar tries a temporarily visible divider and confirms that the original icon is hidden before saving. If the menu bar is hidden in full screen, return to a normal desktop, make the menu bar visible and click **Refresh**. Some third-party menus handle clicks differently.
 
 ### Do I need to grant Accessibility access again after updating?
 
@@ -70,10 +70,10 @@ Turn off Launch at Login if enabled. Choose **Quit FoldBar** from settings or th
 
 ## Build from source
 
-The tested toolchain uses an Apple Silicon Mac, Swift 6.4, the macOS 27 SDK and Command Line Tools. To build [v0.1.11](https://github.com/im-fan/FoldBar/releases/tag/v0.1.11), run these commands.
+The tested toolchain uses an Apple Silicon Mac, Swift 6.4, the macOS 27 SDK and Command Line Tools. To build [v0.1.14](https://github.com/im-fan/FoldBar/releases/tag/v0.1.14), run these commands.
 
 ```sh
-git clone --branch v0.1.11 https://github.com/im-fan/FoldBar.git
+git clone --branch v0.1.14 https://github.com/im-fan/FoldBar.git
 cd FoldBar
 ./Tools/test.sh
 ./Tools/setup-local-signing.sh

@@ -12,6 +12,8 @@ final class SectionController {
     private(set) var isEditing = false
     /// Temporarily collapsed during editing to perform a move (see `whileCollapsedForMove`).
     @ObservationIgnored private var isSuspendedForMove = false
+    /// 屏幕外收纳失败时暂时缩窄隐藏分隔线，保留始终隐藏区的推离状态。
+    @ObservationIgnored private var isUsingReachableDrawer = false
     /// Set by AppModel; used for navigation callbacks (Settings, Frost Bar).
     @ObservationIgnored weak var model: AppModel?
 
@@ -513,7 +515,8 @@ final class SectionController {
     private func observeBadgeInputs() {
         let (items, mode, expanded) = withObservationTracking {
             let active = permissions.canManageItems && preferences.enabled && model?.presence.isAway == false
-            let items = active && preferences.badgeMode != .off ? model?.drawerItems ?? [] : []
+            let items = active && preferences.badgeMode != .off
+                ? (model?.editor.quickMove?.drawerItems ?? model?.drawerItems ?? []) : []
             return (items, preferences.badgeMode, drawerOpen)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeBadgeInputs() }
@@ -583,6 +586,51 @@ final class SectionController {
         isEditing = false
         setState(.collapsed)
         schedulePlacement()
+    }
+
+    /// 点击、快捷键及默认收纳共用。先尝试原有屏幕外落点，失败后让分隔线短暂可见。
+    /// 必须在 ItemMover 的独占事务内调用，恢复分隔宽度后才确认与保存分组。
+    func moveIntoDrawer(_ item: MenuBarItem, using mover: ItemMover) async throws -> MenuBarSection {
+        let retryable: [ItemMoveError] = [.didNotMove, .immovable, .itemNotFound, .targetNotFound]
+        do {
+            return try await mover.moveIntoDrawer(item)
+        } catch let error as ItemMoveError where retryable.contains(error) {
+            // 失败的拖动仍可能已经落位。屏幕外无法确定归属时，等分隔线缩窄后再重新识别。
+            do {
+                if let section = try await mover.confirmedDrawerSection(of: item) { return section }
+            } catch ItemMoveError.immovable {
+                // 临时显示原件后 resolveMovableItem 必须确认唯一身份，否则仍然禁止拖动。
+            }
+            guard backend == .windowList, state == .collapsed, preferences.enabled,
+                  permissions.canManageItems, !mover.isShuttingDown else { throw error }
+            FrostLog.layout.notice("screen-external drawer drop failed; using a visible divider for item \(item.id)")
+        }
+
+        let baseline = statusFrames()
+        isUsingReachableDrawer = true
+        applyLengths()
+        await waitForSettle(baseline: baseline)
+        let result: Result<Void, Error>
+        do {
+            let current = try await mover.resolveMovableItem(item)
+            guard let controls = controlWindows else { throw ItemMoveError.frostIconUnavailable }
+            try await mover.move(current.id, to: .leftOf(controls.hiddenSeparator), until: .beforeHiddenSeparator)
+            result = .success(())
+        } catch {
+            result = .failure(error)
+        }
+        // 无论成功、失败或取消，都先复位分隔线，避免用户的菜单栏停留在临时展开状态。
+        let restoreBaseline = statusFrames()
+        isUsingReachableDrawer = false
+        applyLengths()
+        await waitForSettle(baseline: restoreBaseline)
+        scanner.rescan()
+        // 控件错位、取消等错误必须上报，不能被一次暂时的位置判断覆盖。
+        if case .failure(let error) = result {
+            guard let moveError = error as? ItemMoveError, retryable.contains(moveError) else { throw error }
+        }
+        if let section = try await mover.confirmedDrawerSection(of: item) { return section }
+        throw ItemMoveError.didNotMove
     }
 
     /// Runs `body` with the menu bar temporarily collapsed (separators pushed out) during editing, then restores the
@@ -680,6 +728,12 @@ final class SectionController {
         } else {
             hidden.collapseWidth = model?.layout[.hidden, default: []].isEmpty == false ? hiddenCollapseWidth : 0
             alwaysHidden.collapseWidth = model?.layout[.alwaysHidden, default: []].isEmpty == false ? alwaysHiddenCollapseWidth : 0
+        }
+        if backend == .windowList && isUsingReachableDrawer {
+            alwaysHidden.mode = .pushOut
+            // 用可见的细线确保系统生成可命中的分隔窗口。
+            hidden.mode = .line
+            return
         }
         // 26 可直接读到屏幕外的原窗口。启用后编辑也保持收起，不再把抽屉图标全部放回顶部。
         if isEditing && backend == .windowList && preferences.enabled {
@@ -1041,18 +1095,26 @@ final class SectionController {
                             local: { _ in })
     }
 
+    var isTrackingCommandClick: Bool { commandClick.isTracking }
+
+    /// 顶部快捷收纳和抽屉外部点击共用命中规则，系统项与折栏入口不会被当作收纳目标。
+    func commandClickTarget(_ event: NSEvent, refresh: Bool = false) -> MenuBarItem? {
+        guard event.type == .leftMouseDown, CommandClick.matches(event.modifierFlags), event.clickCount == 1,
+              state == .collapsed, isInMenuBar(event.screenLocation), !SyntheticEvents.isPostedByFrost(event),
+              let model, scanner.isActive(), !model.mover.isBusy, !model.editor.isQuickMoving else { return nil }
+        if refresh { scanner.rescan() }
+        let point = ScreenCoordinates.cgPoint(fromAppKit: event.screenLocation)
+        guard let item = model.layout[.visible]?.first(where: { $0.isOnScreen && $0.frame.contains(point) }),
+              model.editor.canMove(item) else { return nil }
+        return item
+    }
+
     /// 只接受按下、松开都落在同一可见原件上的点击。过滤折栏自己发出的 ⌘ 拖动。
     private func commandMouseEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown {
             commandClick = CommandClick()
-            guard CommandClick.matches(event.modifierFlags), event.clickCount == 1, state == .collapsed,
-                  isInMenuBar(event.screenLocation), !SyntheticEvents.isPostedByFrost(event),
-                  let model, !model.mover.isBusy else { return }
-            let point = ScreenCoordinates.cgPoint(fromAppKit: event.screenLocation)
-            scanner.rescan()
-            guard let item = model.layout[.visible]?.first(where: { $0.frame.contains(point) }),
-                  model.editor.canMove(item) else { return }
-            commandClick.begin(item, at: point)
+            guard let item = commandClickTarget(event, refresh: true) else { return }
+            commandClick.begin(item, at: ScreenCoordinates.cgPoint(fromAppKit: event.screenLocation))
             return
         }
         guard commandClick.isTracking else { return }

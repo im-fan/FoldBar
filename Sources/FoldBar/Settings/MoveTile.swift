@@ -1,7 +1,7 @@
 import FrostCore
 import SwiftUI
 
-/// 整理窗口和抽屉共用的换组按钮。仅锁定项在名称旁显示锁，移动方向由悬停提示说明。
+/// 整理窗口的换组按钮。仅锁定项在名称旁显示锁，移动方向由悬停提示说明。
 struct MoveTile: View {
     let item: MenuBarItem
     let inDrawer: Bool

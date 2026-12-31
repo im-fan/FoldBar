@@ -81,6 +81,8 @@ public final class ItemMover {
         case settled
         /// macOS 26 自动收纳只要求移入任意一个隐藏区。排序与点击复位仍要求精确相邻。
         case inDrawer
+        /// 隐藏分隔线暂时缩窄且可见时，确认图标已落到其左侧；恢复收纳后再检查真正的隐藏状态。
+        case beforeHiddenSeparator
         /// 从抽屉点回顶部，只确认原件已在分隔线右侧。指定位置拖放仍使用 settled。
         case onMenuBar
         /// As soon as the moved item has reached its final frame (`LandingDetector`), while the windows left of it may
@@ -169,18 +171,47 @@ public final class ItemMover {
         return true
     }
 
-    /// 在 macOS 26 的移动事务中按点击或默认规则收纳，返回原件实际落入的隐藏区。
-    public func moveIntoDrawer(_ item: MenuBarItem) async throws -> MenuBarSection {
+    /// 窗口归属可能在拖动、显示器切换或窗口重建时短暂丢失。只重新获取同一进程中唯一的原件。
+    public func resolveMovableItem(_ original: MenuBarItem) async throws -> MenuBarItem {
+        try Task.checkCancellation()
+        guard scanner.isActive(), original.canArrange else { throw ItemMoveError.immovable }
+        scanner.rescan()
+        if let item = Self.sameMovableItem(original, among: scanner.items) { return item }
+        await scanner.refreshOwnership()
+        guard scanner.isActive(), let item = Self.sameMovableItem(original, among: scanner.items) else {
+            throw ItemMoveError.immovable
+        }
+        return item
+    }
+
+    /// 拖动目标必须仍可唯一识别。允许同一进程重建窗口，不允许用相似位置或其他进程的窗口代替。
+    nonisolated static func sameMovableItem(_ original: MenuBarItem, among items: [MenuBarItem]) -> MenuBarItem? {
+        guard original.canArrange, let identity = original.identity, let pid = original.pid else { return nil }
+        let matches = items.filter { $0.identity == identity }
+        guard matches.count == 1, let item = matches.first, item.pid == pid, item.canArrange else { return nil }
+        return item
+    }
+
+    /// 收纳后的成功条件是分隔线已撑开且原件真的位于隐藏区，不以请求落点代替确认。
+    public func confirmedDrawerSection(of original: MenuBarItem) async throws -> MenuBarSection? {
+        let item = try await resolveMovableItem(original)
+        guard let controls = scanner.windowControls else { throw ItemMoveError.frostIconUnavailable }
+        guard !item.isOnScreen, Self.isInDrawer(item.id, controls: controls, frames: Self.frames(of: scanner.items)) else {
+            return nil
+        }
+        let layout = SectionAssigner.layout(of: scanner.items, controls: controls)
+        return [MenuBarSection.hidden, .alwaysHidden].first { section in
+            layout[section, default: []].contains(where: { $0.id == item.id })
+        }
+    }
+
+    /// 在撑开的菜单栏中尝试直接收纳一次。窗口外落点失败后由分隔线控制层提供可见的落点。
+    public func moveIntoDrawer(_ original: MenuBarItem) async throws -> MenuBarSection {
+        let item = try await resolveMovableItem(original)
         guard let controls = scanner.windowControls else { throw ItemMoveError.frostIconUnavailable }
         try await move(item.id, to: .leftOf(controls.hiddenSeparator), until: .inDrawer)
-        guard let current = scanner.windowControls else { throw ItemMoveError.frostIconUnavailable }
-        let layout = SectionAssigner.layout(of: scanner.items, controls: current)
-        for band in [MenuBarSection.hidden, .alwaysHidden] {
-            if layout[band, default: []].contains(where: {
-                $0.pid == item.pid && $0.identity == item.identity && !$0.isOnScreen
-            }) { return band }
-        }
-        throw ItemMoveError.didNotMove
+        guard let section = try await confirmedDrawerSection(of: original) else { throw ItemMoveError.didNotMove }
+        return section
     }
 
     /// 点击移回时，系统可能把原件放在相邻空位。按当前进程和身份核实可见位置后再保存常驻。
@@ -218,12 +249,14 @@ public final class ItemMover {
     public func move(_ itemID: CGWindowID, to destination: MoveDestination,
                      until completion: Completion = .settled, cursor: CursorDisposition = .restore,
                      yieldingToMenus: Bool = false) async throws {
-        let attempts = maxAttempts
+        // 远在屏幕外的收纳落点失败后，改用可见分隔线，避免不断尝试同一个无效坐标。
+        let attempts = completion == .inDrawer ? 1 : maxAttempts
         let disposition = cursor
         assert(isBusy, "ItemMover.move must be called inside transaction")
         if mechanism == .directOnTarget {
             return try await moveDirect(itemID, to: destination, attempts: attempts, cursor: disposition)
         }
+        let original = scanner.items.first(where: { $0.id == itemID })
         var tally = MoveAttempts(limit: attempts, interruptionLimit: maxInterruptions,
                                  shutdownLimit: shutdownMaxAttempts)
         // Quitting began during this move: stop retrying (checked per attempt, so a move that was already retrying
@@ -238,11 +271,21 @@ public final class ItemMover {
             let items = scanner.items
             guard let item = items.first(where: { $0.windowID == itemID }) else { throw ItemMoveError.itemNotFound }
             guard let controls = controlWindows() else { throw ItemMoveError.frostIconUnavailable }
+            // 重试前仍必须是同一原件。归属移交给上层重新识别，不能就地盲拖。
             guard item.canArrange, !controls.all.contains(itemID) else { throw ItemMoveError.immovable }
+            if let original, original.canArrange,
+               (item.pid != original.pid || item.identity != original.identity) {
+                throw ItemMoveError.immovable
+            }
             guard let target = items.first(where: { $0.windowID == destination.targetWindowID })
             else { throw ItemMoveError.targetNotFound }
             if completion == .inDrawer,
                target.id != controls.hiddenSeparator || target.frame.width < SectionKeeper.pushedOutMinWidth {
+                throw ItemMoveError.frostIconUnavailable
+            }
+            if completion == .beforeHiddenSeparator,
+               target.id != controls.hiddenSeparator || !target.isOnScreen ||
+               !menuBarDisplayBounds.contains(Self.dropPoint(for: destination, targetFrame: target.frame)) {
                 throw ItemMoveError.frostIconUnavailable
             }
             let frames = Self.frames(of: items)
@@ -250,6 +293,7 @@ public final class ItemMover {
             let satisfied: ([CGWindowID: CGRect]) -> Bool = { frames in
                 switch completion {
                 case .inDrawer: return Self.isInDrawer(itemID, controls: controls, frames: frames)
+                case .beforeHiddenSeparator: return Self.isBeforeHiddenSeparator(itemID, controls: controls, frames: frames)
                 case .onMenuBar: return Self.isOnMenuBar(itemID, controls: controls, frames: frames)
                 case .settled, .itemLanded: return Self.isSatisfied(itemID, destination, frames: frames)
                 }
@@ -604,9 +648,18 @@ public final class ItemMover {
     /// 分隔线已撑开且图标整体位于左侧，两个物理隐藏区均归抽屉。副本穿插不影响这个判断。
     nonisolated static func isInDrawer(_ id: CGWindowID, controls: FrostControlWindows,
                                       frames: [CGWindowID: CGRect]) -> Bool {
-        guard !controls.all.contains(id), let item = frames[id], let divider = frames[controls.hiddenSeparator],
+        guard let divider = frames[controls.hiddenSeparator],
               divider.width >= SectionKeeper.pushedOutMinWidth else { return false }
-        return item.maxX <= divider.minX + 1
+        return isBeforeHiddenSeparator(id, controls: controls, frames: frames)
+    }
+
+    /// 任何分隔宽度下，只接受同一菜单栏行上完整落在分隔线左侧的第三方窗口。
+    nonisolated static func isBeforeHiddenSeparator(_ id: CGWindowID, controls: FrostControlWindows,
+                                                    frames: [CGWindowID: CGRect]) -> Bool {
+        guard !controls.all.contains(id), let item = frames[id], let divider = frames[controls.hiddenSeparator] else {
+            return false
+        }
+        return item.width > 0 && item.maxX <= divider.minX + 1 && abs(item.minY - divider.minY) <= 1
     }
 
     /// Whether the item is already immediately left/right of the target (sorted by minX; `frames` holds every

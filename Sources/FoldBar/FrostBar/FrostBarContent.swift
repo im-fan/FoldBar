@@ -39,23 +39,23 @@ struct FrostBarContent: View {
     private var language: AppLanguage { model.app.preferences.language }
 
     var body: some View {
-        Group {
-            if model.isArranging {
-                DrawerEditor(model: model)
-            } else {
-                browsing
+        browsing
+            .padding(.horizontal, FrostBarMetrics.horizontalPadding)
+            .padding(.vertical, FrostBarMetrics.verticalPadding)
+            // 原生玻璃保留背景模糊，以深色外观与黑色染色保证浅色桌面上也有深色质感。
+            .glassEffect(.regular.tint(.black.opacity(0.5)),
+                         in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .shadow(color: .black.opacity(0.23), radius: 12, y: 5)
+            .opacity(model.isPresented ? 1 : 0)
+            .offset(y: model.isPresented || reduceMotion ? 0 : -4)
+            .padding(.horizontal, FrostBarMetrics.inset)
+            .padding(.top, FrostBarMetrics.topInset).padding(.bottom, FrostBarMetrics.inset)
+            .onChange(of: model.isPresented) { _, show in
+                if !show { model.hovered = nil; focusedID = nil }
             }
-        }
-        .padding(12)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: .black.opacity(0.15), radius: 14, y: 7)
-        .opacity(model.isPresented ? 1 : 0)
-        .offset(y: model.isPresented || reduceMotion ? 0 : -4)
-        .padding(.horizontal, FrostBarMetrics.inset)
-        .padding(.top, FrostBarMetrics.topInset).padding(.bottom, FrostBarMetrics.inset)
-        .onChange(of: model.isPresented) { _, show in
-            if !show { model.hovered = nil; focusedID = nil }
-        }
+            .onChange(of: model.app.editor.isQuickMoving) { _, moving in
+                if moving { model.notice = nil }
+            }
     }
 
     /// 单行按可用宽度横向滚动，多行每行最多五项，高度超出屏幕再纵向滚动。
@@ -63,32 +63,44 @@ struct FrostBarContent: View {
         let items = model.items
         let loading = items.isEmpty && !model.app.scanner.hasReadOwnership && model.app.permissions.canManageItems
         let single = model.app.preferences.singleRow
-        let available = max(44, model.maxWidth - 24)
-        let limit = single ? available : min(available, 216)
-        let widths = Array(repeating: CGFloat(40), count: items.count)
-        let rows = FlowRows.pack(widths, maxWidth: limit, spacing: 4)
-        let width = min(limit, max(208, CGFloat(items.count * 44 - 4)))
-        let height = min(max(40, model.maxHeight - 70), CGFloat(rows.count * 44 - 4))
+        let tileWidth = FrostBarMetrics.tileWidth
+        let tileHeight = FrostBarMetrics.tileHeight
+        let spacing = FrostBarMetrics.tileSpacing
+        let available = max(tileWidth, model.maxWidth - 2 * FrostBarMetrics.horizontalPadding)
+        let rowLimit = 5 * tileWidth + 4 * spacing
+        let limit = single ? available : min(available, rowLimit)
+        let widths = Array(repeating: tileWidth, count: items.count)
+        let rows = FlowRows.pack(widths, maxWidth: limit, spacing: spacing)
+        let notice = model.notice ?? model.app.editor.errorMessage
+        let minimumWidth: CGFloat = items.isEmpty || notice != nil ? 208 : tileWidth
+        let contentWidth = max(tileWidth, CGFloat(items.count) * (tileWidth + spacing) - spacing)
+        let width = min(limit, max(minimumWidth, contentWidth))
+        let noticeSpace: CGFloat = notice == nil ? 0 : 34
+        let heightLimit = max(tileHeight, model.maxHeight - 2 * FrostBarMetrics.verticalPadding - noticeSpace)
+        let rowsHeight = max(tileHeight, CGFloat(rows.count) * (tileHeight + spacing) - spacing)
+        let height = min(heightLimit, rowsHeight)
+        // 宽度足够时不再为水平滚动条预留高度。需要滚动时保留原来的 6 pt 间隙。
+        let singleHeight = tileHeight + (contentWidth > width ? 6 : 0)
         return VStack(alignment: .leading, spacing: 6) {
             ScrollViewReader { proxy in
                 Group {
                     if loading {
                         ProgressView(language.loading).controlSize(.small)
-                            .frame(maxWidth: .infinity, minHeight: 42)
+                            .frame(maxWidth: .infinity, minHeight: tileHeight)
                     } else if items.isEmpty {
                         Text(model.app.permissions.canManageItems ? language.text("抽屉里还没有图标", "The drawer is empty")
                              : language.text("请先授权辅助功能", "Allow Accessibility first"))
-                            .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 42)
+                            .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: tileHeight)
                     } else if single {
                         ScrollView(.horizontal) {
-                            HStack(spacing: 4) { ForEach(items) { tile($0) } }
+                            HStack(spacing: spacing) { ForEach(items) { tile($0) } }
                         }
-                        .scrollBounceBehavior(.basedOnSize).frame(height: 46)
+                        .scrollBounceBehavior(.basedOnSize).frame(height: singleHeight)
                     } else {
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: spacing) {
                                 ForEach(rows, id: \.lowerBound) { range in
-                                    HStack(spacing: 4) { ForEach(items[range]) { tile($0) } }
+                                    HStack(spacing: spacing) { ForEach(items[range]) { tile($0) } }
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,37 +108,24 @@ struct FrostBarContent: View {
                         .scrollBounceBehavior(.basedOnSize).frame(height: height)
                     }
                 }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: items.map(\.id))
+                .onChange(of: items.map(\.id)) { _, ids in
+                    if let hovered = model.hovered, !ids.contains(hovered) { model.hovered = nil }
+                    if let focusedID, !ids.contains(focusedID) { self.focusedID = nil }
+                }
                 .onMoveCommand { direction in
+                    guard !model.app.editor.isQuickMoving else { return }
                     select(direction, items: items, columns: single ? items.count : rows.first?.count ?? 1)
                 }
                 .onChange(of: focusedID) { _, id in
                     if let id { proxy.scrollTo(id) }
                 }
             }
-            if let notice = model.notice ?? model.app.editor.errorMessage {
+            if let notice {
                 Text(notice).font(.callout).foregroundStyle(.secondary)
             }
-            Divider()
-            HStack(spacing: 8) {
-                let current = items.first { $0.id == (model.hovered ?? focusedID) }
-                let title = loading ? language.drawer : "\(language.drawer) · \(items.count)"
-                Text(current?.accessibilityName(language) ?? title)
-                    .lineLimit(1).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                Button {
-                    focusedID = nil
-                    model.setArranging(true)
-                } label: {
-                    Label(language.moveIcons, systemImage: "arrow.up.arrow.down")
-                }
-                .buttonStyle(.plain).fixedSize().foregroundStyle(Color.accentColor)
-                .disabled(!model.app.permissions.canManageItems)
-                Button(action: actions.openSettings) { Label(language.settings, systemImage: "gearshape") }
-                    .labelStyle(.iconOnly).buttonStyle(.plain).help(language.settings)
-            }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 3).frame(height: 20)
         }
         .frame(width: width)
-        .disabled(model.app.editor.isQuickMoving)
     }
 
     /// 键盘与视觉布局使用同一列数，最后一行不足一列时就近选择。
@@ -152,7 +151,9 @@ struct FrostBarContent: View {
     private func tile(_ item: MenuBarItem) -> some View {
         let badge = model.app.sections.badgeValues[item.id]
         let label = language.label(item.accessibilityName(language), badge: badge)
+        let moving = model.app.editor.quickMove?.itemID == item.id
         return Button {
+            guard !model.app.editor.isQuickMoving else { return }
             // AXPress 和键盘启动不一定有鼠标事件，不能借用刚刚结束的模拟 ⌘ 拖动。
             let event = NSApp.currentEvent
             let flags = event?.modifierFlags ?? []
@@ -165,21 +166,50 @@ struct FrostBarContent: View {
             }
         } label: {
             BadgedGlyph(item: item, badge: badge)
-                .frame(width: 40, height: 40).contentShape(Rectangle())
+                .opacity(moving ? 0.35 : 1)
+                .frame(width: FrostBarMetrics.tileWidth, height: FrostBarMetrics.tileHeight)
                 .overlay {
-                    if model.app.editor.pendingID == item.id { ProgressView().controlSize(.small) }
+                    if moving { ProgressView().controlSize(.small).accessibilityHidden(true) }
                 }
-                .background(.primary.opacity(model.hovered == item.id ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 10))
         }
-        .buttonStyle(.plain).accessibilityLabel(label)
+        .buttonStyle(DrawerTileStyle(selected: moving ||
+            (!model.app.editor.isQuickMoving && (model.hovered ?? focusedID) == item.id)))
+        .disabled(model.app.editor.isQuickMoving)
+        .accessibilityLabel(label)
+        .accessibilityValue(moving ? language.moving : "")
+        .transition(.opacity)
         .help(label + " · " + language.text("⌘ 单击移回菜单栏", "⌘-click to move to the menu bar"))
-        .focusable().focused($focusedID, equals: item.id).id(item.id)
+        // 由 DrawerTileStyle 表达焦点，系统矩形焦点环会和圆角高亮叠加。
+        .focusable().focusEffectDisabled()
+        .focused($focusedID, equals: item.id).id(item.id)
         .onKeyPress(.return) {
+            guard !model.app.editor.isQuickMoving else { return .handled }
             actions.activate(item, .primary)
             return .handled
         }
         .onHover { inside in
+            guard !model.app.editor.isQuickMoving else { return }
             if inside { model.hovered = item.id } else if model.hovered == item.id { model.hovered = nil }
         }
+    }
+}
+
+/// 使用适合深色玻璃的半透明高亮统一鼠标悬停、键盘焦点和按下反馈。
+private struct DrawerTileStyle: ButtonStyle {
+    let selected: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let highlighted = selected || configuration.isPressed
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let fillOpacity = configuration.isPressed ? 0.26 : (selected ? 0.16 : 0)
+        return configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .background(Color.white.opacity(fillOpacity), in: shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(highlighted ? 0.17 : 0), lineWidth: 0.5)
+                .allowsHitTesting(false))
+            .contentShape(Rectangle())
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: highlighted)
     }
 }

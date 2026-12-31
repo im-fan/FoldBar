@@ -45,8 +45,15 @@ final class LayoutEditorModel {
         var index: Int
     }
 
+    /// 一次快捷换组的目标与移动前的抽屉列表。实际分组仍由系统落位后的扫描结果决定。
+    struct QuickMove {
+        let itemID: CGWindowID
+        let drawerItems: [MenuBarItem]
+    }
+
     private var editorVisible = false
-    private(set) var isQuickMoving = false
+    private(set) var quickMove: QuickMove?
+    var isQuickMoving: Bool { quickMove != nil }
     var isActive: Bool { editorVisible || isQuickMoving }
     /// This activation has entered editing and the menu bar has settled (a full refresh before that would read a menu
     /// bar that is still rearranging).
@@ -93,7 +100,10 @@ final class LayoutEditorModel {
         // 点按只允许从另一组移入。拖放已核对当前会话令牌，且允许同组排序。
         if index == nil {
             let source = drawer ? visible : snapshot.drawerItems
-            guard source.contains(where: { $0.id == item.id && $0.identity == item.identity && $0.pid == item.pid }) else { return }
+            guard source.contains(where: { $0.id == item.id && $0.identity == item.identity && $0.pid == item.pid }) else {
+                if isQuickMoving { showError { $0.text("图标已变化，请重新选择。", "Icon changed. Select it again.") } }
+                return
+            }
         }
         if drawer {
             let left = snapshot[.alwaysHidden, default: []].filter { $0.id != item.id }.count
@@ -132,10 +142,25 @@ final class LayoutEditorModel {
             await move(item, drawer: intoDrawer)
             return
         }
+        let drawerItems = model.drawerItems
         model.scanner.rescan()
-        guard canMove(item) else { return }
+        // 全屏菜单栏自动隐藏时先验证原件身份，实际所属分组在菜单栏显示后由 move 再检查。
+        guard let item = model.scanner.items.first(where: {
+            $0.id == item.id && $0.pid == item.pid && $0.identity == item.identity
+        }), canMove(item) else {
+            showError { $0.text("图标已变化，请重新选择。", "Icon changed. Select it again.") }
+            return
+        }
+        errorTask?.cancel()
         errorText = nil
-        isQuickMoving = true
+        quickMove = QuickMove(itemID: item.id, drawerItems: drawerItems)
+        defer {
+            quickMove = nil
+            lastMove = nil
+            previous = [:]
+            // 快捷操作中打开设置时，等原件落位再进入正常编辑会话。
+            if editorVisible { activate() }
+        }
         if intoDrawer {
             await move(item, drawer: true)
         } else {
@@ -144,11 +169,6 @@ final class LayoutEditorModel {
             }
             if !shown { showError { $0.revealBar } }
         }
-        isQuickMoving = false
-        lastMove = nil
-        previous = [:]
-        // 快捷操作中打开设置时，等原件落位再进入正常编辑会话。
-        if editorVisible { activate() }
     }
 
     func setEditorVisible(_ visible: Bool) {
@@ -452,7 +472,7 @@ final class LayoutEditorModel {
                 } else if groupOnly && section == .visible {
                     try await mover.moveToMenuBar(item, near: destination)
                 } else if groupOnly {
-                    landed = try await mover.moveIntoDrawer(item)
+                    landed = try await sections.moveIntoDrawer(item, using: mover)
                 } else if needsCollapse {
                     try await sections.whileCollapsedForMove { try await mover.move(windowID, to: destination) }
                 } else {

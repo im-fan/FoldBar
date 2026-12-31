@@ -13,7 +13,7 @@ extension FrostBarController {
     /// then does Frost's cooperative activation count as user intent.
     func activate(_ id: CGWindowID, click: ForwardedClick = .primary) {
         app.permissions.refresh()
-        guard isOpen, !model.isArranging, activationTask == nil, app.permissions.canManageItems,
+        guard isOpen, !app.editor.isQuickMoving, activationTask == nil, app.permissions.canManageItems,
               let target = app.drawerItems.first(where: { $0.id == id }) else { return }
         guard target.pid != nil, let identity = target.identity, target.isMovable,
               app.scanner.items.filter({ $0.identity == identity }).count == 1 else {

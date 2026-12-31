@@ -4,7 +4,7 @@ import SwiftUI
 /// The Frost Bar window: a borderless, non-activating, transparent panel floating below the menu bar.
 ///
 /// A non-activating panel can become key without activating Frost (so it doesn't take the menu bar from the frontmost
-/// app), which lets Esc reach the panel. All visuals (rounded glass panel, shadow, name bar) are drawn by the SwiftUI
+/// app), which lets Esc reach the panel. All visuals (rounded glass panel, shadow, icons) are drawn by the SwiftUI
 /// content; the window itself is transparent.
 final class FrostBarPanel: NSPanel {
     /// Called on Esc (`cancelOperation`).
@@ -19,6 +19,8 @@ final class FrostBarPanel: NSPanel {
         level = .statusBar
         isOpaque = false
         backgroundColor = .clear
+        // 只有抽屉固定使用深色外观，设置窗口继续采用系统外观。
+        appearance = NSAppearance(named: .darkAqua)
         // SwiftUI draws the panel's shadow: a window shadow follows the whole window shape (transparent margins
         // included) and doesn't track the scale-in animation.
         hasShadow = false
